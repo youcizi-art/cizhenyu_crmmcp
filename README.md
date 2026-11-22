@@ -1,0 +1,35 @@
+# Cizhenyu CRM MCP
+
+运营插件：通过本机已登录的 CRM 坐席会话调用 CRM API（权限跟随账号）。
+
+工具实现与传输协议均在本仓库；Deploy 只负责 CRM 登录、会话落盘、工具箱安装与 Agent 注入。
+
+## 鉴权
+
+Deploy Ops 打开 CRM `/admin` 登录后，Bearer token 写入 `auth/crm/`。
+本工具读 `CIZHENYU_CRM_SESSION_DIR` / 本机 app data，以活跃会话发 `Authorization: Bearer …`。
+
+## 传输
+
+stdio **按行 JSON**（newline-delimited JSON-RPC）。
+
+## 工具一览
+
+| 工具 | 作用 |
+|------|------|
+| `crm_whoami` | 登录探测（`/api/auth/me`） |
+| `crm_stats` | CRM 统计 |
+| `crm_customers_list` | 客户列表 |
+| `crm_customer_get` | 按 id 取客户（列表过滤） |
+| `crm_customer_create` | 创建客户（需 `confirm=true`） |
+| `crm_customer_update` | 更新客户（需 `confirm=true`） |
+| `crm_customer_delete` | 删除客户（需管理员 + `confirm=true`） |
+| `crm_followups_list` | 跟进列表 |
+| `crm_followup_create` | 写跟进（需 `confirm=true`） |
+| `crm_customer_new_cycle` | 开启新跟进周期（需 `confirm=true`） |
+
+## 运行
+
+Deploy 工具箱安装后，由 `mcp_launcher.py` → `mcp_server.py`：
+
+- `CRM_ORIGIN` / `CIZHENYU_CRM_ORIGIN`：提示用；真实鉴权读 Deploy 活跃登录
