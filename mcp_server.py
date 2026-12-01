@@ -14,10 +14,11 @@ import traceback
 from typing import Any
 
 import tools_crm
+import tools_ga
 from crm_api import CrmClient
 
 SERVER_NAME = "cizhenyu-crm"
-SERVER_VERSION = "0.1.0"
+SERVER_VERSION = "0.2.0"
 SUPPORTED_PROTOCOLS = ("2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 DEFAULT_PROTOCOL = "2025-06-18"
 MAX_OUTPUT_CHARS = 80_000
@@ -26,7 +27,10 @@ _CONFIRM = {"type": "boolean", "description": "Must be true after user approval"
 
 INSTRUCTIONS = (
     "Cizhenyu CRM MCP：使用 Deploy 本机已登录的 CRM 坐席会话调用 CRM API。"
-    "写操作必须 confirm=true；删除客户需要管理员角色。"
+    "写操作必须 confirm=true；删除客户与写入 GA 设置需要管理员角色。"
+    "GA 为全账号一套（ga_measurement_id / ga_property_id）；写前先 crm_ga_status。"
+    "挂件事件上报只需启用 + G- 衡量 ID；询盘内嵌报表需 Worker 服务账号 Secrets。"
+    "本机 Google Analytics MCP / ADC 不足时提示用户去 Deploy → Google Analytics 设置，不必打开 CRM 后台设置页。"
 )
 
 TOOLS: list[dict[str, Any]] = [
@@ -145,6 +149,72 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["id", "confirm"],
         },
     },
+    {
+        "name": "crm_settings_get",
+        "description": "Read CRM system settings snapshot focused on account-wide Google Analytics (ga_*) keys",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "crm_ga_status",
+        "description": "GA status: measurement/property/auth_mode. Account-wide by default; optional site_id for merged view",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "site_id": {
+                    "type": "string",
+                    "description": "Optional site id; omit to read global GA settings",
+                }
+            },
+        },
+    },
+    {
+        "name": "crm_ga_settings_update",
+        "description": "Update account-wide GA settings (admin). Whitelist: ga_enabled, ga_measurement_id, ga_property_id, ga_report_enabled. confirm=true required",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ga_enabled": {
+                    "type": "string",
+                    "description": "Enable widget gtag chat events: 0/1 or true/false",
+                },
+                "ga_measurement_id": {
+                    "type": "string",
+                    "description": "GA4 Measurement ID starting with G-",
+                },
+                "ga_property_id": {
+                    "type": "string",
+                    "description": "GA4 property id (digits or properties/123)",
+                },
+                "ga_report_enabled": {
+                    "type": "string",
+                    "description": "Allow Inquiry analytics to pull GA reports: 0/1 or true/false",
+                },
+                "confirm": _CONFIRM,
+            },
+            "required": ["confirm"],
+        },
+    },
+    {
+        "name": "crm_ga_properties",
+        "description": "List GA4 properties via CRM Worker auth (admin). Needs Worker SA secrets or CRM OAuth; else returns next_step crm_worker_ga_secrets",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "crm_ga_bind_property",
+        "description": "Bind account-wide GA4 property_id for Inquiry analytics (admin; confirm=true)",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "property_id": {"type": "string"},
+                "report_enabled": {
+                    "type": "string",
+                    "description": "0/1 or true/false; API defaults to enabled when omitted",
+                },
+                "confirm": _CONFIRM,
+            },
+            "required": ["property_id", "confirm"],
+        },
+    },
 ]
 
 
@@ -188,6 +258,18 @@ def call_tool(name: str, args: dict[str, Any]) -> Any:
     if name == "crm_customer_new_cycle":
         _require_confirm(args, "开启新跟进周期")
         return tools_crm.customer_new_cycle(_client(fallback), args)
+    if name == "crm_settings_get":
+        return tools_ga.settings_get(_client(fallback))
+    if name == "crm_ga_status":
+        return tools_ga.ga_status(_client(fallback), args)
+    if name == "crm_ga_settings_update":
+        _require_confirm(args, "更新 GA 设置")
+        return tools_ga.ga_settings_update(_client(fallback), args)
+    if name == "crm_ga_properties":
+        return tools_ga.ga_properties(_client(fallback))
+    if name == "crm_ga_bind_property":
+        _require_confirm(args, "绑定 GA4 媒体资源")
+        return tools_ga.ga_bind_property(_client(fallback), args)
 
     raise KeyError(name)
 

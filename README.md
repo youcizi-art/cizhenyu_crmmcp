@@ -27,6 +27,19 @@ stdio **按行 JSON**（newline-delimited JSON-RPC）。
 | `crm_followups_list` | 跟进列表 |
 | `crm_followup_create` | 写跟进（需 `confirm=true`） |
 | `crm_customer_new_cycle` | 开启新跟进周期（需 `confirm=true`） |
+| `crm_settings_get` | 读系统设置中的全局 GA 键 |
+| `crm_ga_status` | GA 状态（默认全账号；可选 `site_id`） |
+| `crm_ga_settings_update` | 写全局 GA（admin + `confirm=true`；白名单 `ga_*`） |
+| `crm_ga_properties` | 经 CRM Worker 列 GA4 属性（需 SA/OAuth） |
+| `crm_ga_bind_property` | 绑定全账号 `ga_property_id`（admin + `confirm=true`） |
+
+### Google Analytics（Agent 配，不必开 CRM 设置页）
+
+- **全账号一套** `ga_measurement_id` / `ga_property_id`；挂件事件靠 `ga_enabled` + `G-…`。
+- 写操作需 Deploy 登录的 **管理员** 会话。
+- 失败时看返回的 `next_step`：`deploy_crm_login` / `deploy_crm_login_as_admin` / `paste_measurement_id` / `crm_worker_ga_secrets`。
+- 本机 GA MCP / ADC 不足 → 提示用户去 **Deploy → Google Analytics 设置**（与 CRM 写入分轨）。
+- 询盘分析拉报表依赖 Worker Secrets（`GA_CLIENT_EMAIL` + `GA_PRIVATE_KEY`）或已有 OAuth，不是本机 ADC。
 
 ## 运行
 
