@@ -166,6 +166,21 @@ def search(client: CrmClient, args: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def sync_from_cms(client: CrmClient, args: dict[str, Any]) -> dict[str, Any]:
+    site_id = _site_id(args)
+    res = client.post(
+        "/api/admin/kb/sync-from-cms",
+        {"site_id": site_id},
+        headers=_headers(site_id),
+    )
+    return {
+        "crmOrigin": client.origin,
+        "site_id": site_id,
+        "result": res,
+        "data": _unwrap(res),
+    }
+
+
 def ask(client: CrmClient, args: dict[str, Any]) -> dict[str, Any]:
     site_id = _site_id(args)
     question = args.get("question") or args.get("query")

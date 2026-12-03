@@ -323,6 +323,18 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["site_id", "question"],
         },
     },
+    {
+        "name": "crm_kb_sync_from_cms",
+        "description": "Import CMS products/articles into CRM knowledge base for a site (confirm=true)",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "site_id": {"type": "string"},
+                "confirm": _CONFIRM,
+            },
+            "required": ["site_id", "confirm"],
+        },
+    },
 ]
 
 
@@ -397,6 +409,9 @@ def call_tool(name: str, args: dict[str, Any]) -> Any:
         return tools_kb.search(_client(fallback), args)
     if name == "crm_kb_ask":
         return tools_kb.ask(_client(fallback), args)
+    if name == "crm_kb_sync_from_cms":
+        _require_confirm(args, "从 CMS 同步知识库")
+        return tools_kb.sync_from_cms(_client(fallback), args)
 
     raise KeyError(name)
 

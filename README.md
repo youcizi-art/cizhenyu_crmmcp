@@ -34,6 +34,7 @@ stdio **按行 JSON**（newline-delimited JSON-RPC）。
 | `crm_kb_reindex` | 重索引单篇文档（需 `confirm=true`） |
 | `crm_kb_search` | 知识切片语义检索 |
 | `crm_kb_ask` | 知识库 RAG 问答 |
+| `crm_kb_sync_from_cms` | 从 CMS 导入产品/文章到知识库（需 `confirm=true`） |
 
 知识库权限**完全跟随**当前 CRM 登录坐席；MCP / SEO·GEO 工作台不做额外拦权。写知识需 CRM 会话有效且账号具备对应接口权限。
 | `crm_settings_get` | 读系统设置中的全局 GA 键 |
