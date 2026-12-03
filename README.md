@@ -27,6 +27,15 @@ stdio **按行 JSON**（newline-delimited JSON-RPC）。
 | `crm_followups_list` | 跟进列表 |
 | `crm_followup_create` | 写跟进（需 `confirm=true`） |
 | `crm_customer_new_cycle` | 开启新跟进周期（需 `confirm=true`） |
+| `crm_kb_categories_list` | 知识库分类（需 `site_id`） |
+| `crm_kb_documents_list` / `get` | 知识文档列表/详情 |
+| `crm_kb_documents_save` | 新建/更新知识文档并索引（需 `confirm=true`） |
+| `crm_kb_documents_delete` | 删除知识文档（需 `confirm=true`） |
+| `crm_kb_reindex` | 重索引单篇文档（需 `confirm=true`） |
+| `crm_kb_search` | 知识切片语义检索 |
+| `crm_kb_ask` | 知识库 RAG 问答 |
+
+知识库权限**完全跟随**当前 CRM 登录坐席；MCP / SEO·GEO 工作台不做额外拦权。写知识需 CRM 会话有效且账号具备对应接口权限。
 | `crm_settings_get` | 读系统设置中的全局 GA 键 |
 | `crm_ga_status` | GA 状态（默认全账号；可选 `site_id`） |
 | `crm_ga_settings_update` | 写全局 GA（admin + `confirm=true`；白名单 `ga_*`） |

@@ -42,6 +42,7 @@ class CrmClient:
         path: str,
         body: Any | None = None,
         query: dict[str, str] | None = None,
+        headers: dict[str, str] | None = None,
     ) -> Any:
         url = f"{self.origin}{path}"
         if query:
@@ -49,20 +50,24 @@ class CrmClient:
             if qs:
                 url = f"{url}?{qs}"
         data = None
-        headers = {
+        req_headers = {
             "Authorization": f"Bearer {self.token}",
             "Accept": "application/json",
-            "User-Agent": "cizhenyu-crmmcp/0.1",
+            "User-Agent": "cizhenyu-crmmcp/0.2",
         }
+        if headers:
+            for k, v in headers.items():
+                if v is not None and str(v) != "":
+                    req_headers[str(k)] = str(v)
         if body is not None:
             data = json.dumps(body, ensure_ascii=False).encode("utf-8")
-            headers["Content-Type"] = "application/json"
+            req_headers["Content-Type"] = "application/json"
 
         last = ""
         for attempt in range(4):
             if attempt:
                 time.sleep(0.6 * attempt)
-            req = urllib.request.Request(url, data=data, headers=headers, method=method.upper())
+            req = urllib.request.Request(url, data=data, headers=req_headers, method=method.upper())
             try:
                 with urllib.request.urlopen(req, context=self._ctx, timeout=120) as res:
                     text = res.read().decode("utf-8", errors="replace")
@@ -82,14 +87,29 @@ class CrmClient:
                 raise RuntimeError(last or f"请求失败 {path}") from None
         raise RuntimeError(last or f"请求失败 {path}")
 
-    def get(self, path: str, query: dict[str, str] | None = None) -> Any:
-        return self.request("GET", path, query=query)
+    def get(
+        self,
+        path: str,
+        query: dict[str, str] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> Any:
+        return self.request("GET", path, query=query, headers=headers)
 
-    def post(self, path: str, body: Any | None = None) -> Any:
-        return self.request("POST", path, body=body)
+    def post(
+        self,
+        path: str,
+        body: Any | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> Any:
+        return self.request("POST", path, body=body, headers=headers)
 
-    def put(self, path: str, body: Any | None = None) -> Any:
-        return self.request("PUT", path, body=body)
+    def put(
+        self,
+        path: str,
+        body: Any | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> Any:
+        return self.request("PUT", path, body=body, headers=headers)
 
-    def delete(self, path: str) -> Any:
-        return self.request("DELETE", path)
+    def delete(self, path: str, headers: dict[str, str] | None = None) -> Any:
+        return self.request("DELETE", path, headers=headers)

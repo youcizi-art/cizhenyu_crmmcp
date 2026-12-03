@@ -15,10 +15,11 @@ from typing import Any
 
 import tools_crm
 import tools_ga
+import tools_kb
 from crm_api import CrmClient
 
 SERVER_NAME = "cizhenyu-crm"
-SERVER_VERSION = "0.2.0"
+SERVER_VERSION = "0.3.0"
 SUPPORTED_PROTOCOLS = ("2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 DEFAULT_PROTOCOL = "2025-06-18"
 MAX_OUTPUT_CHARS = 80_000
@@ -28,6 +29,7 @@ _CONFIRM = {"type": "boolean", "description": "Must be true after user approval"
 INSTRUCTIONS = (
     "Cizhenyu CRM MCP：使用 Deploy 本机已登录的 CRM 坐席会话调用 CRM API。"
     "写操作必须 confirm=true；删除客户与写入 GA 设置需要管理员角色。"
+    "知识库工具（crm_kb_*）权限完全跟随当前 CRM 登录账号，MCP/工作台不做额外拦权；需传 site_id。"
     "GA 为全账号一套（ga_measurement_id / ga_property_id）；写前先 crm_ga_status。"
     "挂件事件上报只需启用 + G- 衡量 ID；询盘内嵌报表需 Worker 服务账号 Secrets。"
     "本机 Google Analytics MCP / ADC 不足时提示用户去 Deploy → Google Analytics 设置，不必打开 CRM 后台设置页。"
@@ -215,6 +217,112 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["property_id", "confirm"],
         },
     },
+    {
+        "name": "crm_kb_categories_list",
+        "description": "List CRM knowledge-base categories for a site",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"site_id": {"type": "string", "description": "CRM site id"}},
+            "required": ["site_id"],
+        },
+    },
+    {
+        "name": "crm_kb_documents_list",
+        "description": "List CRM knowledge documents (optional domain/search/productId)",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "site_id": {"type": "string"},
+                "domain": {"type": "string"},
+                "search": {"type": "string"},
+                "productId": {"type": "string"},
+            },
+            "required": ["site_id"],
+        },
+    },
+    {
+        "name": "crm_kb_documents_get",
+        "description": "Get one CRM knowledge document by id",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"id": {"type": "string"}, "site_id": {"type": "string"}},
+            "required": ["id"],
+        },
+    },
+    {
+        "name": "crm_kb_documents_save",
+        "description": "Create or update a CRM knowledge document and trigger indexing (confirm=true). Permission follows CRM login.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "site_id": {"type": "string"},
+                "id": {"type": "string", "description": "Omit to create"},
+                "title": {"type": "string"},
+                "content": {"type": "string"},
+                "domain": {"type": "string", "description": "e.g. product / policy"},
+                "lang": {"type": "string"},
+                "rel_product_id": {"type": "string"},
+                "tags": {"type": "array", "items": {"type": "string"}},
+                "confirm": _CONFIRM,
+            },
+            "required": ["site_id", "title", "content", "confirm"],
+        },
+    },
+    {
+        "name": "crm_kb_documents_delete",
+        "description": "Delete a CRM knowledge document and vectors (confirm=true)",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "id": {"type": "string"},
+                "site_id": {"type": "string"},
+                "confirm": _CONFIRM,
+            },
+            "required": ["id", "confirm"],
+        },
+    },
+    {
+        "name": "crm_kb_reindex",
+        "description": "Re-index one CRM knowledge document (confirm=true)",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "id": {"type": "string"},
+                "site_id": {"type": "string"},
+                "confirm": _CONFIRM,
+            },
+            "required": ["id", "confirm"],
+        },
+    },
+    {
+        "name": "crm_kb_search",
+        "description": "Semantic search over CRM knowledge chunks for a site",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "site_id": {"type": "string"},
+                "query": {"type": "string"},
+                "domain": {"type": "string"},
+                "productId": {"type": "string"},
+                "topK": {"type": "number"},
+            },
+            "required": ["site_id", "query"],
+        },
+    },
+    {
+        "name": "crm_kb_ask",
+        "description": "RAG Q&A against CRM knowledge base for a site",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "site_id": {"type": "string"},
+                "question": {"type": "string"},
+                "lang": {"type": "string"},
+                "history": {"type": "array"},
+            },
+            "required": ["site_id", "question"],
+        },
+    },
 ]
 
 
@@ -270,6 +378,25 @@ def call_tool(name: str, args: dict[str, Any]) -> Any:
     if name == "crm_ga_bind_property":
         _require_confirm(args, "绑定 GA4 媒体资源")
         return tools_ga.ga_bind_property(_client(fallback), args)
+    if name == "crm_kb_categories_list":
+        return tools_kb.categories_list(_client(fallback), args)
+    if name == "crm_kb_documents_list":
+        return tools_kb.documents_list(_client(fallback), args)
+    if name == "crm_kb_documents_get":
+        return tools_kb.documents_get(_client(fallback), args)
+    if name == "crm_kb_documents_save":
+        _require_confirm(args, "保存知识库文档")
+        return tools_kb.documents_save(_client(fallback), args)
+    if name == "crm_kb_documents_delete":
+        _require_confirm(args, "删除知识库文档")
+        return tools_kb.documents_delete(_client(fallback), args)
+    if name == "crm_kb_reindex":
+        _require_confirm(args, "重索引知识库文档")
+        return tools_kb.reindex(_client(fallback), args)
+    if name == "crm_kb_search":
+        return tools_kb.search(_client(fallback), args)
+    if name == "crm_kb_ask":
+        return tools_kb.ask(_client(fallback), args)
 
     raise KeyError(name)
 
